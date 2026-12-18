@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Amigo Secreto · ¿Ya compraste el regalo?</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --cream:#fff6ec; --ink:#111; --pink:#ff3d8b; --pink-soft:#ffd6e6;
+    --yes:#16c172; --yes-soft:#d4f7e6; --no:#ff5a36; --no-soft:#ffe0d8;
+    --line:#111; --muted:#6b6259;
+    --ease-out:cubic-bezier(0.23,1,0.32,1);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{background:var(--cream);color:var(--ink);font-family:"Inter","Helvetica Neue",Arial,system-ui,sans-serif;min-height:100dvh}
+
+  .marquee{background:var(--ink);color:var(--cream);overflow:hidden;white-space:nowrap;border-bottom:2px solid var(--line)}
+  .marquee-track{display:inline-flex;gap:28px;padding:10px 0;animation:scroll 22s linear infinite;font-weight:900;text-transform:uppercase;letter-spacing:.04em;font-size:.8rem}
+  .marquee-track span::after{content:"✦";margin-left:28px;color:var(--pink)}
+  @keyframes scroll{to{transform:translateX(-50%)}}
+
+  .wrap{max-width:620px;margin:0 auto;padding:28px 16px 40px}
+  .top{display:flex;justify-content:space-between;align-items:center}
+  .tag{display:inline-block;background:var(--pink);color:#fff;font-weight:900;text-transform:uppercase;font-size:.72rem;letter-spacing:.06em;padding:6px 12px;border-radius:999px;border:2px solid var(--line);transform:rotate(-3deg)}
+  .live{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .live i{width:9px;height:9px;border-radius:50%;background:#bbb;border:1.5px solid var(--line)}
+  .live.on i{background:var(--yes);animation:pulse 2s ease-in-out infinite}
+  .live.err i{background:var(--no)}
+  @keyframes pulse{50%{opacity:.4}}
+
+  h1{font-size:clamp(2.1rem,8vw,3.4rem);line-height:.95;margin:14px 0 10px;font-weight:900;text-transform:uppercase;letter-spacing:-.02em}
+  h1 em{font-style:normal;color:var(--pink)}
+  .lead{color:var(--muted);margin:0 0 22px;font-size:1rem}
+
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+  .stat{border:2px solid var(--line);border-radius:18px;padding:12px 10px;text-align:center;background:#fff}
+  .stat b{display:block;font-size:1.9rem;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+  .stat small{font-weight:800;text-transform:uppercase;font-size:.7rem;letter-spacing:.05em}
+  .stat.s-yes{background:var(--yes-soft)} .stat.s-no{background:var(--no-soft)} .stat.s-pend{background:var(--pink-soft)}
+
+  .progress{height:14px;border:2px solid var(--line);border-radius:999px;overflow:hidden;background:#fff;margin-bottom:22px}
+  .progress i{display:block;height:100%;width:0;background:var(--yes);transition:width 400ms var(--ease-out)}
+
+  .list{display:flex;flex-direction:column;gap:10px}
+  .row{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid var(--line);border-radius:20px;padding:10px 10px 10px 16px;transition:background-color 200ms ease}
+  .row.enter{opacity:0;transform:translateY(8px);animation:in 300ms var(--ease-out) forwards}
+  @keyframes in{to{opacity:1;transform:none}}
+  .row.is-yes{background:var(--yes-soft)}
+  .row.is-no{background:var(--no-soft)}
+  .name{flex:1;min-width:0;font-weight:800;font-size:1.05rem;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .name input{width:100%;font:inherit;text-transform:uppercase;border:0;background:transparent;color:inherit;padding:4px 0;outline:none;border-bottom:2px dashed transparent}
+  .name input:focus{border-bottom-color:var(--line)}
+  .name input::placeholder{color:#b9aea3}
+
+  .seg{display:flex;border:2px solid var(--line);border-radius:999px;overflow:hidden;flex-shrink:0;background:#fff}
+  .seg button{border:0;background:transparent;font:inherit;font-weight:900;text-transform:uppercase;padding:10px 16px;cursor:pointer;color:var(--ink);font-size:.85rem;transition:background-color 160ms ease,color 160ms ease,transform 160ms var(--ease-out)}
+  .seg button + button{border-left:2px solid var(--line)}
+  .seg button:active{transform:scale(.95)}
+  .seg button.on.yes{background:var(--yes);color:#fff}
+  .seg button.on.no{background:var(--no);color:#fff}
+
+  .del{border:0;background:transparent;font-size:1.2rem;cursor:pointer;color:var(--muted);padding:6px;border-radius:50%;transition:transform 160ms var(--ease-out)}
+  .del:active{transform:scale(.9)}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:2px solid var(--line);border-radius:999px;padding:14px 20px;font:inherit;font-weight:900;text-transform:uppercase;letter-spacing:.03em;font-size:.85rem;cursor:pointer;background:#fff;color:var(--ink);box-shadow:0 4px 0 var(--line);transition:transform 160ms var(--ease-out),box-shadow 160ms var(--ease-out),background-color 160ms ease}
+  .btn:active{transform:translateY(3px) scale(.98);box-shadow:0 1px 0 var(--line)}
+  .btn.pink{background:var(--pink);color:#fff}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .actions .btn{flex:1}
+
+  .toolbar{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px}
+  .toolbar h2{margin:0;font-size:1rem;font-weight:900;text-transform:uppercase}
+  .link{background:none;border:0;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;color:var(--ink);font-size:.85rem}
+
+  .pending{margin-top:20px;border:2px dashed var(--line);border-radius:18px;padding:14px 16px;background:#fff}
+  .pending b{text-transform:uppercase;font-size:.8rem;letter-spacing:.05em}
+  .pending p{margin:6px 0 0;font-weight:700}
+  .done{background:var(--yes-soft);border-style:solid}
+
+  .empty{border:2px dashed var(--line);border-radius:20px;padding:22px;text-align:center;font-weight:700;color:var(--muted);background:#fff}
+
+  .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,140%);background:var(--ink);color:var(--cream);padding:12px 18px;border-radius:999px;font-weight:800;font-size:.9rem;transition:transform 300ms var(--ease-out);pointer-events:none;white-space:nowrap;z-index:9}
+  .toast.show{transform:translate(-50%,0)}
+
+  footer{color:var(--muted);font-size:.72rem;text-align:center;margin-top:28px}
+
+  @media (hover:hover) and (pointer:fine){
+    .btn:hover{background:var(--pink-soft)}
+    .btn.pink:hover{background:#ff5c9e}
+    .seg button:not(.on):hover{background:#f3ece4}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .marquee-track,.live.on i{animation:none}
+    .row.enter{animation:fade 200ms ease forwards;transform:none}
+    @keyframes fade{to{opacity:1}}
+    .toast{transition:opacity 200ms ease;opacity:0;transform:translate(-50%,0)}
+    .toast.show{opacity:1}
+  }
+</style>
+</head>
+<body>
+
+<div class="marquee" aria-hidden="true"><div class="marquee-track" id="marquee"></div></div>
+
+<main class="wrap">
+  <div class="top">
+    <span class="tag">🎁 Amigo secreto</span>
+    <span class="live" id="live"><i></i><span id="liveTxt">Conectando…</span></span>
+  </div>
+  <h1>¿Ya compraste<br>el <em>regalo</em>?</h1>
+  <p class="lead">Marca SÍ o NO al costado de tu nombre. Solo se muestra si ya lo tienes, nunca para quién es.</p>
+
+  <section class="stats">
+    <div class="stat s-yes"><b id="cYes">0</b><small>Ya compró</small></div>
+    <div class="stat s-no"><b id="cNo">0</b><small>Aún no</small></div>
+    <div class="stat s-pend"><b id="cPend">0</b><small>Sin marcar</small></div>
+  </section>
+  <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+
+  <div class="toolbar">
+    <h2>Participantes</h2>
+    <button class="link" id="editBtn">Editar nombres</button>
+  </div>
+  <div class="list" id="list"></div>
+
+  <div class="actions" id="editActions" hidden>
+    <button class="btn" id="addBtn">+ Agregar</button>
+    <button class="btn pink" id="saveBtn">Guardar</button>
+  </div>
+
+  <div class="pending" id="pending" hidden></div>
+
+  <div class="actions" id="mainActions">
+    <button class="btn" id="resetBtn">Reiniciar respuestas</button>
+  </div>
+
+  <footer>creador: a.Wong.la - l.a.aguilar.wong@gmail.com</footer>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ CONFIGURACIÓN SUPABASE ============ */
+const SUPABASE_URL = 'https://bpvzvzgveceqkwvgmwpb.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_2FC0o_1sKxQHdlM3mxGgLQ_oasIHeUS';
+const TABLE = 'amigo_secreto';
+const MAX = 10;
+/* ================================================ */
+
+const $ = id => document.getElementById(id);
+let db, people = [], draft = null, firstPaint = true;
+
+$('marquee').innerHTML = Array(2).fill(
+  ['Amigo secreto','¿Ya compraste el regalo?','Navidad 2026','Nadie sabe para quién es','Marca tu respuesta']
+    .map(t => `<span>${t}</span>`).join('')).join('');
+
+let toastT;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2000);
+}
+function setLive(state, txt){
+  $('live').className = 'live ' + state; $('liveTxt').textContent = txt;
+}
+
+/* ---------- Datos ---------- */
+async function fetchAll(){
+  const { data, error } = await db.from(TABLE).select('id,nombre,respuesta,orden').order('orden').order('id');
+  if (error) { setLive('err','Sin conexión'); toast('Error al cargar: ' + error.message); return; }
+  people = data;
+  if (!draft) render();
+}
+
+async function setAnswer(p, val){
+  const prev = p.respuesta;
+  const next = prev === val ? null : val;           // tocar de nuevo desmarca
+  p.respuesta = next; render();                      // respuesta inmediata en pantalla
+  const { error } = await db.from(TABLE).update({ respuesta: next }).eq('id', p.id);
+  if (error) { p.respuesta = prev; render(); return toast('No se pudo guardar'); }
+  if (next) toast(next === 'si' ? '🎁 ¡Listo, regalo comprado!' : '⏳ Anotado, aún falta');
+}
+
+/* ---------- Pintar ---------- */
+function render(){
+  const list = $('list'); list.innerHTML = '';
+  const rows = draft || people;
+
+  if (!rows.length && !draft) {
+    list.innerHTML = '<div class="empty">Aún no hay participantes.<br>Toca “Editar nombres” para agregarlos.</div>';
+  }
+
+  rows.forEach((p, i) => {
+    const row = document.createElement('div');
+    row.className = 'row' + (p.respuesta === 'si' ? ' is-yes' : p.respuesta === 'no' ? ' is-no' : '');
+    if (firstPaint) { row.classList.add('enter'); row.style.animationDelay = (i * 40) + 'ms'; }
+
+    const name = document.createElement('div'); name.className = 'name';
+    if (draft) {
+      const inp = document.createElement('input');
+      inp.value = p.nombre; inp.placeholder = 'Nombre'; inp.maxLength = 30;
+      inp.oninput = () => { p.nombre = inp.value; };
+      name.appendChild(inp);
+    } else name.textContent = p.nombre;
+    row.appendChild(name);
+
+    if (draft) {
+      const del = document.createElement('button');
+      del.className = 'del'; del.textContent = '✕'; del.title = 'Quitar';
+      del.onclick = () => { draft.splice(i, 1); render(); };
+      row.appendChild(del);
+    } else {
+      const seg = document.createElement('div'); seg.className = 'seg';
+      [['si','Sí','yes'],['no','No','no']].forEach(([val,label,cls]) => {
+        const b = document.createElement('button');
+        b.textContent = label; b.className = cls + (p.respuesta === val ? ' on' : '');
+        b.setAttribute('aria-pressed', p.respuesta === val);
+        b.onclick = () => setAnswer(p, val);
+        seg.appendChild(b);
+      });
+      row.appendChild(seg);
+    }
+    list.appendChild(row);
+  });
+  firstPaint = false;
+  stats();
+}
+
+function stats(){
+  const yes = people.filter(p => p.respuesta === 'si').length;
+  const no  = people.filter(p => p.respuesta === 'no').length;
+  $('cYes').textContent = yes; $('cNo').textContent = no; $('cPend').textContent = people.length - yes - no;
+  $('bar').style.width = people.length ? (yes / people.length * 100) + '%' : '0';
+
+  const box = $('pending');
+  box.hidden = !!draft || !people.length;
+  $('mainActions').hidden = !!draft;
+  const faltan = people.filter(p => p.respuesta !== 'si').map(p => p.nombre);
+  if (!faltan.length) {
+    box.className = 'pending done';
+    box.innerHTML = '<b>🎉 Todos tienen su regalo</b><p>¡A celebrar!</p>';
+  } else {
+    box.className = 'pending';
+    box.innerHTML = `<b>Faltan ${faltan.length}</b><p></p>`;
+    box.querySelector('p').textContent = faltan.join(' · ');
+  }
+}
+
+/* ---------- Editar nombres ---------- */
+$('editBtn').onclick = () => {
+  draft = draft ? null : people.map(p => ({ ...p }));
+  $('editBtn').textContent = draft ? 'Cancelar' : 'Editar nombres';
+  $('editActions').hidden = !draft;
+  render();
+};
+$('addBtn').onclick = () => {
+  if (draft.length >= MAX) return toast('Máximo 10 personas');
+  draft.push({ id: null, nombre: '', respuesta: null }); render();
+  const inputs = document.querySelectorAll('.name input'); inputs[inputs.length - 1].focus();
+};
+$('saveBtn').onclick = async () => {
+  const clean = draft.map(p => ({ ...p, nombre: p.nombre.trim() })).filter(p => p.nombre);
+  const seen = new Set();
+  if (clean.some(p => { const k = p.nombre.toLowerCase(); if (seen.has(k)) return true; seen.add(k); }))
+    return toast('Hay nombres repetidos');
+
+  $('saveBtn').disabled = true;
+  try {
+    const keepIds = clean.filter(p => p.id).map(p => p.id);
+    const toDelete = people.filter(p => !keepIds.includes(p.id)).map(p => p.id);
+    if (toDelete.length) { const { error } = await db.from(TABLE).delete().in('id', toDelete); if (error) throw error; }
+
+    for (let i = 0; i < clean.length; i++) {
+      const p = clean[i];
+      if (p.id) {
+        const orig = people.find(o => o.id === p.id);
+        if (orig.nombre !== p.nombre || orig.orden !== i) {
+          const { error } = await db.from(TABLE).update({ nombre: p.nombre, orden: i }).eq('id', p.id);
+          if (error) throw error;
+        }
+      } else {
+        const { error } = await db.from(TABLE).insert({ nombre: p.nombre, orden: i });
+        if (error) throw error;
+      }
+    }
+    draft = null; $('editBtn').textContent = 'Editar nombres'; $('editActions').hidden = true;
+    firstPaint = true; await fetchAll(); toast('Nombres guardados');
+  } catch (e) {
+    toast('Error: ' + (e.message || 'no se pudo guardar'));
+    await fetchAll();
+  } finally { $('saveBtn').disabled = false; }
+};
+
+$('resetBtn').onclick = async () => {
+  if (!confirm('¿Borrar todas las respuestas SÍ/NO? Los nombres se mantienen.')) return;
+  const { error } = await db.from(TABLE).update({ respuesta: null }).not('id', 'is', null);
+  if (error) return toast('No se pudo reiniciar');
+  people.forEach(p => p.respuesta = null); render(); toast('Respuestas reiniciadas');
+};
+
+/* ---------- Inicio + tiempo real ---------- */
+(async function init(){
+  if (!window.supabase || SUPABASE_URL.includes('TU-PROYECTO')) {
+    setLive('err','Falta configurar');
+    $('list').innerHTML = '<div class="empty">Configura SUPABASE_URL y SUPABASE_ANON_KEY dentro del archivo.</div>';
+    return;
+  }
+  db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  await fetchAll();
+
+  db.channel('amigo-secreto')
+    .on('postgres_changes', { event: '*', schema: 'public', table: TABLE }, () => fetchAll())
+    .subscribe(status => {
+      if (status === 'SUBSCRIBED') setLive('on','En vivo');
+      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setLive('err','Sin tiempo real');
+    });
+
+  // Al volver a la pestaña, refrescar por si se perdió algo
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchAll(); });
+})();
+</script>
+</body>
+</html>
